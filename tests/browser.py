@@ -47,5 +47,18 @@ with sync_playwright() as pw:
  p.evaluate("openPanel('exporter'); window.print=()=>{};printRun()")
  assert len(p.pdf(format='A4'))>10000
  assert not errors,errors
+ p.goto(url)
+ p.click('text=Wave lab')
+ p.wait_for_selector('#speed')
+ assert p.inner_text('#speed')=='5047.5 m/s',p.inner_text('#speed')
+ p.click('#play'); p.wait_for_timeout(300);p.click('#play')
+ assert float(p.input_value('#time'))>520
+ p.select_option('#shape','Square')
+ for key,lines in [('obj',647),('csv',202)]:
+  with p.expect_download() as saved:p.click('#'+key)
+  assert len(saved.value.path().read_text().splitlines())==lines
+ p.set_viewport_size(dict(width=390,height=844))
+ assert p.evaluate('document.documentElement.scrollWidth<=390')
+ assert not errors,errors
  b.close()
  print('All browser checks passed')
