@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>CRUX · Materials lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 15px/1.5 Arial;
+      color: #131511;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    header {
+      background: #0b0c0a;
+      color: white;
+      padding: 14px 5vw;
+    }
+    header b {
+      font: 900 30px Arial;
+      letter-spacing: -2px;
+      margin-right: auto;
+    }
+    a {
+      color: inherit;
+    }
+    header a {
+      text-decoration: none;
+    }
+    main {
+      width: min(90%, 1400px);
+      margin: 30px auto;
+    }
+    small,
+    summary {
+      font: 600 12px monospace;
+      letter-spacing: 0.05em;
+    }
+    .row {
+      justify-content: space-between;
+    }
+    h1,
+    h2 {
+      font: bold 48px Georgia;
+      letter-spacing: -0.045em;
+      margin: 8px 0;
+    }
+    h2 {
+      font-size: 23px;
+    }
+    button,
+    input {
+      font: inherit;
+      padding: 10px;
+      background: white;
+      border: 1px solid #cbcfc8;
+    }
+    button,
+    summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      background: #e6ecdf;
+    }
+    nav {
+      border-bottom: 1px solid;
+      gap: 0;
+      margin: 12px 0 22px;
+    }
+    nav button {
+      border: 0;
+      border-bottom: 4px solid transparent;
+    }
+    nav button[aria-pressed="true"] {
+      border-color: #1748be;
+      color: #1748be;
+    }
+    #download,
+    .stats div:first-child {
+      background: #10120f;
+      color: white;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 22px;
+    }
+    aside {
+      border: 1px solid #ccc;
+      padding: 16px;
+    }
+    label {
+      display: block;
+      margin: 14px 0;
+      font-size: 14px;
+    }
+    input {
+      width: 100%;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .stats div {
+      padding: 16px;
+      border: 1px solid #e2ded7;
+      font-size: 13px;
+      color: #40604a;
+    }
+    .stats b {
+      display: block;
+      font-size: clamp(17px, 2vw, 27px);
+      letter-spacing: -0.04em;
+    }
+    #desc {
+      background: #f8f5eb;
+      border-left: 3px solid #476549;
+      padding: 12px;
+    }
+    canvas {
+      width: 100%;
+      height: 310px;
+      display: block;
+    }
+    summary {
+      padding: 16px 0;
+    }
+    details {
+      border-top: 1px solid #ccc;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+    }
+    td,
+    th {
+      padding: 8px;
+      border-bottom: 1px solid #ccc;
+    }
+    #error {
+      color: #99251c;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: 320px;
+    }
+    footer {
+      margin-top: 22px;
+      color: #4b5d4e;
+    }
+    @media (max-width: 770px) {
+      article {
+        display: block;
+      }
+      aside {
+        margin-bottom: 15px;
+      }
+      h1 {
+        font-size: 34px;
+      }
+      button {
+        font-size: 13px;
+        padding: 7px;
+      }
+      .stats div {
+        padding: 6px;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      header {
+        font-size: 13px;
+      }
+      canvas {
+        height: 230px;
+      }
+    }
+  </style>
+  <header>
+    <b>CRUX</b><a href="index.html">Grain analysis</a
+    ><a href="waves.html">Wave lab</a>
+  </header>
+  <main>
+    <small>COMPUTATIONAL METALLURGY　 /　 03</small>
+    <div class="row">
+      <h1>Materials lab</h1>
+      <button id="download">↓ Export CSV</button>
+    </div>
+    <nav id="tabs"></nav>
+    <article>
+      <aside>
+        <h2>Model inputs</h2>
+        <div id="fields"></div>
+        <button id="reset">Reset example</button>
+      </aside>
+      <section>
+        <div id="error" role="alert"></div>
+        <div class="stats" id="stats" aria-live="polite"></div>
+        <p id="desc"></p>
+        <h2 id="title"></h2>
+        <canvas id="plot"></canvas>
+        <details>
+          <summary>Equations and assumptions</summary>
+          <p id="math"></p>
+          <a id="source">Reference reading ↗</a>
+        </details>
+        <details>
+          <summary>Numerical results · 101 samples</summary>
+          <div class="scroll"><table id="table"></table></div>
+        </details>
+      </section>
+    </article>
+    <footer>
+      Illustrative inputs · Independent of the uploaded micrograph · Educational
+      calculations only
+    </footer>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      pi = Math.PI;
+    const models = [
+      {
+        tab: "Heat conduction",
+        title: "Center temperature over time",
+        fields: [
+          ["Full thickness (mm)", 10],
+          ["Conductivity (W/m·K)", 45],
+          ["Density (kg/m³)", 7800],
+          ["Heat capacity (J/kg·K)", 500],
+          ["Face temperature (°C)", 20, -273.14],
+          ["Initial center (°C)", 120, -273.14],
+          ["Elapsed time (s)", 2],
+        ],
+        axes: ["Time (s)", "Center (°C)"],
+        desc: "A solid plate starts with a smooth temperature peak at its center. Both faces stay at the same fixed temperature. Change the thickness to see how diffusion time scales with distance.",
+        math: "For thickness L and distance x from one face, T(x,t) = Tₛ + (T₀ − Tₛ) sin(πx/L) exp(−t/τ). Diffusivity α = k/(ρcₚ). The decay time τ = L²/(π²α) leaves 1/e of the initial temperature difference. This is a single sinusoidal initial profile with constant properties, one-dimensional conduction and no internal heat generation. It does not model a uniform initial temperature.",
+        url: "https://cse.sc.edu/~gatzke/460/F-Heat%20Conduction.pdf#page=10",
+        solve([l, k, r, c, s, t, end]) {
+          let a = k / r / c,
+            tau = (l / 1000) ** 2 / pi ** 2 / a,
+            f = (x) => s + (t - s) * Math.exp(-x / tau);
+          return [
+            [
+              [f(end), "Center · °C"],
+              [a * 1e6, "Diffusivity · mm²/s"],
+              [tau, "Decay time · s"],
+            ],
+            (i) => [i * end, f(i * end)],
+          ];
+        },
+      },
+      {
+        tab: "Grain growth",
+        title: "Isothermal grain growth",
+        fields: [
+          ["Initial diameter (µm)", 20],
+          ["Measured diameter (µm)", 30],
+          ["Measurement time (min)", 60],
+          ["Growth exponent n", 2, 1, 6],
+          ["Prediction time (min)", 90],
+        ],
+        axes: ["Time (min)", "Diameter (µm)"],
+        desc: "Fit a growth coefficient from two grain sizes at one annealing temperature. The exponent is supplied separately. Predictions past the measured time are extrapolations.",
+        math: "D(t)ⁿ = D₀ⁿ + Kt. K = (D₁ⁿ − D₀ⁿ)/t₁ in µmⁿ/min. The rate is K/(nDⁿ⁻¹). Use consistent size definitions, material state and temperature. Assumes normal growth and does not account for changing pinning or recrystallization.",
+        url: "https://digital.library.unt.edu/ark:/67531/metadc1011755/m2/1/high_res_d/GWALANI-DISSERTATION-2017.pdf#page=101",
+        solve([a, b, t, n, end]) {
+          if (b < a)
+            throw Error(
+              "Measured diameter must be at least the initial diameter.",
+            );
+          let K = (b ** n - a ** n) / t,
+            f = (x) => (a ** n + K * x) ** (1 / n);
+          return [
+            [
+              [f(end), "Diameter · µm"],
+              [K, "K · µmⁿ/min"],
+              [K / n / f(end) ** (n - 1), "Rate · µm/min"],
+            ],
+            (i) => [end * i, f(end * i)],
+          ];
+        },
+      },
+      {
+        tab: "Two-phase stiffness",
+        title: "Stiffness versus volume fraction",
+        fields: [
+          ["Phase A modulus (GPa)", 200],
+          ["Phase B modulus (GPa)", 70],
+          ["Phase A volume (%)", 40, 0, 100],
+        ],
+        axes: ["Phase A (%)", "Voigt (GPa)", "Reuss (GPa)"],
+        desc: "Compare uniform strain and uniform stress assumptions as the phase proportions change. The gap shows how much these idealized arrangements differ.",
+        math: "With phase A volume fraction f, Eᵥ = fEₐ + (1 − f)Eᵦ and Eᵣ = 1/[f/Eₐ + (1 − f)/Eᵦ]. These scalar parallel and series estimates assume linear elastic behavior and ideal bonding. They omit texture, interface damage and three-dimensional coupling. A dark image region does not identify a material phase.",
+        url: "https://citeseerx.ist.psu.edu/document?doi=b0f8ccef454c1b18d89c228f7fbbc9eb5083d026&repid=rep1&type=pdf",
+        solve([a, b, p]) {
+          let f = (x) => [
+              100 * x,
+              x * a + (1 - x) * b,
+              1 / (x / a + (1 - x) / b),
+            ],
+            [, v, r] = f(p / 100);
+          return [
+            [
+              [v, "Voigt · GPa"],
+              [r, "Reuss · GPa"],
+              [Math.max(0, v - r), "Gap · GPa"],
+            ],
+            f,
+          ];
+        },
+      },
+    ];
+    let m, rows, inputs;
+    const fmt = (x) => Number(x.toPrecision(5)).toString();
+    function choose(i) {
+      m = models[i];
+      document.querySelectorAll("details").forEach((el) => (el.open = false));
+      [...$("tabs").children].forEach((el, k) =>
+        el.setAttribute("aria-pressed", i === k),
+      );
+      $("fields").innerHTML = m.fields
+        .map(
+          ([name, value, min = 1e-6, max = 1e7]) =>
+            "<label>" +
+            name +
+            '<input required type=number step=any min="' +
+            min +
+            '" max="' +
+            max +
+            '" value="' +
+            value +
+            '"></label>',
+        )
+        .join("");
+      for (let key of ["title", "math", "desc"]) $(key).textContent = m[key];
+      $("source").href = m.url;
+      update();
+    }
+    function update() {
+      try {
+        inputs = [...document.querySelectorAll("input")].map((el, i) => {
+          if (!el.validity.valid)
+            throw Error(
+              m.fields[i][0] +
+                " must be between " +
+                el.min +
+                " and " +
+                el.max +
+                ".",
+            );
+          return el.valueAsNumber;
+        });
+        let [stats, f] = m.solve(inputs);
+        rows = Array.from({ length: 101 }, (_, i) => f(i / 100));
+        $("stats").innerHTML = stats
+          .map(([v, k]) => "<div>" + k + "<b>" + fmt(v) + "</b></div>")
+          .join("");
+        $("table").innerHTML =
+          "<tr>" +
+          m.axes.map((h) => "<th>" + h + "</th>").join("") +
+          "</tr>" +
+          rows
+            .map(
+              (r) =>
+                "<tr>" +
+                r.map((v) => "<td>" + fmt(v) + "</td>").join("") +
+                "</tr>",
+            )
+            .join("");
+        $("error").textContent = "";
+        $("download").disabled = false;
+      } catch (e) {
+        $("error").textContent = e.message;
+        rows = [];
+        $("stats").replaceChildren();
+        $("table").replaceChildren();
+        $("download").disabled = true;
+      }
+      draw();
+    }
+    function draw() {
+      let el = $("plot"),
+        w = el.clientWidth,
+        h = el.clientHeight;
+      el.width = w * 2;
+      el.height = h * 2;
+      let c = el.getContext("2d");
+      c.scale(2, 2);
+      if (!rows.length) return;
+      let y = rows.flatMap((r) => r.slice(1)),
+        a = Math.min(...y),
+        b = Math.max(...y);
+      if (b - a < 1e-10) {
+        a -= 1;
+        b += 1;
+      }
+      let X = (j) => 80 + (w - 114) * j,
+        Y = (v) => h - 52 - ((h - 94) * (v - a)) / (b - a);
+      c.font = "11px monospace";
+      for (let j = 0; j <= 4; j++) {
+        let t = j / 4,
+          v = a + (b - a) * t;
+        c.strokeStyle = "#dddcd6";
+        c.beginPath();
+        c.moveTo(80, Y(v));
+        c.lineTo(w - 34, Y(v));
+        c.stroke();
+        c.fillStyle = "#333";
+        c.textAlign = "right";
+        c.fillText(fmt(v), 74, Y(v) + 3);
+        c.textAlign = "center";
+        c.fillText(fmt(rows[j * 25][0]), X(t), h - 32);
+      }
+      c.fillText(m.axes[0], w / 2, h - 8);
+      m.axes.slice(1).forEach((s, k) => {
+        c.strokeStyle = c.fillStyle = k ? "#466c4c" : "#1643bb";
+        c.textAlign = "left";
+        c.fillText(s, 20 + 130 * k, 20);
+        c.lineWidth = 2.5;
+        c.beginPath();
+        rows.forEach((r, i) => c.lineTo(X(i / 100), Y(r[k + 1])));
+        c.stroke();
+      });
+      el.setAttribute("aria-label", m.title + " — see numerical results below");
+    }
+    models.forEach((o, i) => {
+      let b = document.createElement("button");
+      b.textContent = o.tab;
+      b.onclick = () => choose(i);
+      $("tabs").append(b);
+    });
+    $("fields").oninput = update;
+    $("reset").onclick = () => choose(models.indexOf(m));
+    window.onresize = draw;
+    $("download").onclick = () => {
+      let a = document.createElement("a");
+      a.download = "CRUX-" + m.tab + ".csv";
+      a.href = URL.createObjectURL(
+        new Blob(
+          [
+            "\uFEFF" +
+              [
+                [...m.axes, ...m.fields.map((f) => f[0])],
+                ...rows.map((r) => [...r, ...inputs]),
+              ]
+                .map((r) => r.join(","))
+                .join("\r\n"),
+          ],
+          { type: "text/csv" },
+        ),
+      );
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    choose(0);
+  </script>
+</html>

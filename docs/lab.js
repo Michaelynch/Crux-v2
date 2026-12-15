@@ -1054,3 +1054,16 @@ $("restore").onchange = async (e) => {
       "Cannot read this project. Choose a CRUX 1.0 project JSON.";
   }
 };
+
+// Include the calculation record on paper and restore the reader's choice.
+let printRecord;
+window.addEventListener("beforeprint", () => {
+  const record = document.querySelector("#math").closest("details");
+  printRecord ??= record.open;
+  record.open = true;
+});
+window.addEventListener("afterprint", () => {
+  if (printRecord !== undefined)
+    document.querySelector("#math").closest("details").open = printRecord;
+  printRecord = undefined;
+});

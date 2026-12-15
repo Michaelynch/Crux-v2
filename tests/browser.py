@@ -60,5 +60,29 @@ with sync_playwright() as pw:
  p.set_viewport_size(dict(width=390,height=844))
  assert p.evaluate('document.documentElement.scrollWidth<=390')
  assert not errors,errors
+ for path in ['index.html','waves.html','materials.html']:
+  p.goto(url+path)
+  assert p.locator('details[open]').count()==0
+  p.locator('summary').first.click()
+  assert p.locator('details[open]').count()==1
+  if path=='index.html':
+   p.locator('summary').first.click()
+   p.pdf()
+   assert not p.locator('details[open]').count()
+ assert p.evaluate("document.documentElement.scrollWidth<=390")
+ p.set_viewport_size(dict(width=1440,height=950))
+ p.click('#reset')
+ assert abs(p.evaluate('rows[100][1]')-(20+100*math.exp(-math.pi**2*45*2/(7800*500*.01**2))))<1e-8
+ p.click('text=Grain growth')
+ p.locator('input').last.fill('60')
+ assert abs(p.evaluate('rows[100][1]')-30)<1e-9
+ p.locator('input').first.fill('40')
+ assert p.is_disabled('#download')
+ p.click('text=Two-phase stiffness')
+ assert p.evaluate('rows[50][1]')==135
+ assert abs(p.evaluate('rows[50][2]')-2/(1/200+1/70))<1e-8
+ with p.expect_download() as file:p.click('#download')
+ assert len(file.value.path().read_text().splitlines())==102
+ assert not errors,errors
  b.close()
  print('All browser checks passed')
