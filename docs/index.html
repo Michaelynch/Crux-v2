@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>CRUX · Metallography Lab</title>
+  <link rel="stylesheet" href="lab.css" />
+  <body>
+    <aside>
+      <strong>CRUX</strong><button onclick="pick.click()">＋　Import</button
+      ><button id="grain" class="on" onclick="mode(0)">◎　Grain</button
+      ><button id="def" onclick="mode(1)">◇　Defects</button
+      ><button onclick="save()">↓　Mask</button
+      ><button onclick="demo()">↻　Demo</button
+      ><button onclick="openKey()">?　Field key</button
+      ><canvas id="flower" width="184" height="626"></canvas>
+    </aside>
+    <main>
+      <header>
+        CRUX LAB　 /　 QUANTITATIVE METALLOGRAPHY<button onclick="openKey()">
+          Key &amp; terms　↗
+        </button>
+      </header>
+      <div class="row">
+        <h1>Grain analysis</h1>
+        <span id="filename"></span
+        ><button class="blue" onclick="pick.click()">＋ Import image</button>
+      </div>
+      <input
+        id="pick"
+        type="file"
+        hidden
+        accept="image/png,image/jpeg,image/webp"
+      />
+      <div id="warn" role="alert"></div>
+      <nav>
+        <button class="on" id="an" onclick="mode(0)">Analysis</button
+        ><button id="de" onclick="mode(1)">Defect review</button
+        ><button onclick="$('results').scrollIntoView()">Measurements ↓</button
+        ><button onclick="csv()">Export CSV</button
+        ><button onclick="openPanel('project')">Project</button
+        ><button onclick="openPanel('exporter')">Report &amp; images ↗</button>
+      </nav>
+      <dialog id="project" aria-label="Project">
+        <button class="close" onclick="this.parentElement.close()">
+          Close ×
+        </button>
+        <h2>Specimen record</h2>
+        <p>
+          Stored in this tab until you save a project. Importing another image
+          clears the current record.
+        </p>
+        <label>Specimen ID<input id="sample" maxlength="80" /></label
+        ><label
+          >Material and preparation<input
+            id="material"
+            maxlength="180" /></label
+        ><label
+          >Operator notes<textarea
+            id="notes"
+            maxlength="1500"
+            rows="4"
+          ></textarea>
+        </label>
+        <p>
+          <button class="blue" onclick="saveRun()">Save project</button>
+          <button onclick="$('restore').click()">Open project</button>
+        </p>
+        <input id="restore" type="file" hidden accept=".json" />
+        <div id="msg" role="status"></div>
+        <small
+          >JSON includes the analysis image, settings and review decisions. Keep
+          your original file separately.</small
+        >
+        <hr />
+        <h2>Field comparison</h2>
+        <p>
+          Pin a summary, then import a second field. Use matching scales and
+          comparable preparations. Pins last until the tab closes.
+        </p>
+        <button onclick="pin()">Pin current field</button>
+        <button onclick="pins=[];compare()">Clear pins</button>
+        <div class="scroll" id="compare"></div>
+      </dialog>
+      <dialog id="exporter" aria-label="Export">
+        <button class="close" onclick="this.parentElement.close()">
+          Close ×
+        </button>
+        <h2>Export analysis</h2>
+        <p>
+          Review the scale and exclusions before sharing. Reports include
+          specimen notes and your current view.
+        </p>
+        <button onclick="printRun()" class="blue">Print / Save PDF</button>
+        <button onclick="snapshot()">Overlay PNG</button>
+        <button onclick="save()">Mask PNG</button>
+        <p>
+          <button onclick="csv()">Regions CSV</button>
+          <button onclick="csv(true)">Candidates CSV</button>
+          <button onclick="saveRun()">Project JSON</button>
+        </p>
+      </dialog>
+      <div id="paper"></div>
+      <div class="row band">
+        <label
+          >Image scale　<input
+            id="cal"
+            type="number"
+            step="any"
+            min="0"
+            placeholder="Optional"
+          />
+          µm / source pixel</label
+        ><button id="ruler" onclick="arm()">Measure scale bar</button
+        ><span id="unit"></span><span id="quality"></span>
+      </div>
+      <div id="guide" role="status" hidden>
+        <label
+          >Known length (µm) <input id="known" type="number" min="0" step="any"
+        /></label>
+        <span id="hint"></span> <button onclick="arm(false)">Cancel</button>
+      </div>
+      <div id="stats"></div>
+      <div class="pair">
+        <section>
+          <div class="row">
+            <h2>Source</h2>
+            <small id="size"></small>
+          </div>
+          <div class="pane"><canvas id="raw"></canvas></div>
+        </section>
+        <section>
+          <div class="row">
+            <h2 id="title">Boundary trace</h2>
+            <span id="state"></span>
+          </div>
+          <div class="pane">
+            <canvas id="base"></canvas
+            ><canvas
+              id="overlay"
+              title="Click to grow from the nearest boundary"
+            ></canvas>
+          </div>
+        </section>
+      </div>
+      <div class="tools">
+        <button id="play" class="blue">Pause</button
+        ><button id="again">↻ Replay</button
+        ><input
+          id="progress"
+          aria-label="Trace playback"
+          type="range"
+          min="0"
+          max="1000"
+          value="0"
+        /><span id="percent">0%</span
+        ><select id="speed" aria-label="Playback speed">
+          <option value=".5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option></select
+        ><label><input id="marks" type="checkbox" /> Candidates</label>
+      </div>
+      <div id="legend">
+        <label><input type="checkbox" id="lens" /> 3× loupe</label
+        ><span>━　Boundary trace</span><span>■　Selected region</span
+        ><span>◯　Candidate for review</span>
+      </div>
+      <canvas hidden id="zoom" width="210" height="210"></canvas>
+      <div id="review" hidden></div>
+      <div class="row">
+        <h2>Analysis filmstrip</h2>
+        <small>Click the right image to choose a starting point</small>
+      </div>
+      <div id="strip" class="strip"></div>
+      <div class="row">
+        <label
+          >Boundary contrast
+          <input type="range" id="threshold" min="4" max="70" value="23" />
+          <output id="level">23</output></label
+        ><label><input id="invert" type="checkbox" /> Bright boundaries</label
+        ><span id="info"></span>
+      </div>
+      <div id="results" class="row">
+        <canvas class="etch" width="164" height="78"></canvas>
+        <h2>Region measurements</h2>
+        <button onclick="csv()">↓ Region CSV</button>
+      </div>
+      <div class="charts">
+        <div class="chart">
+          <h2>Equivalent diameter</h2>
+          <small id="histnote"></small>
+          <div id="hist"></div>
+        </div>
+        <div class="chart">
+          <h2>Area vs. elongation</h2>
+          <small id="scnote"></small>
+          <div id="scatter"></div>
+        </div>
+      </div>
+      <div id="summary" class="row band"></div>
+      <div class="row">
+        <small
+          >Select a row to locate it on the trace. Uncheck a region to exclude
+          it. Re-segmentation resets exclusions.</small
+        ><button onclick="omit.clear();report()">Restore all</button>
+      </div>
+      <div class="row">
+        <label
+          >Order by
+          <select id="sort" onchange="report()">
+            <option value="0">Region ID</option>
+            <option value="2">Area ↓</option>
+            <option value="3">Diameter ↓</option>
+            <option value="4">Axis ratio ↓</option>
+          </select></label
+        ><span id="quant"></span>
+      </div>
+      <div class="scroll" id="table"></div>
+      <div class="row">
+        <h2>Dark feature candidates</h2>
+        <button onclick="csv(true)">↓ Candidate CSV</button>
+      </div>
+      <p id="feature"></p>
+      <div class="scroll" id="ft"></div>
+      <details open>
+        <summary>Calculation record</summary>
+        <p id="math"></p>
+        Only enclosed four-connected interiors of at least 20 analysis pixels
+        are counted. Boundary pixels are excluded. Open contours may lose or
+        merge grains. Small noise loops may create false regions. Excluding
+        partial regions biases the size distribution. These are exploratory
+        image statistics, not an ASTM grain size or verified porosity
+        measurement. Axis ratio uses the square root of the ratio of
+        second-moment eigenvalues with pixel footprint included.
+      </details>
+      <details>
+        <summary>How to read this preview</summary>
+        The source stays on your device. For inspection, images are reduced to a
+        maximum long side of 1200 pixels. Use a cropped 8-bit PNG, JPEG or WebP
+        without scale bars or labels. Adjust the contrast threshold for the
+        field. This preview computes a local contrast mask, removes short
+        traces, thins the network and propagates along connected pixels.
+        Separate components start independently. The percentage is playback
+        position. The filmstrip shows actual intermediate images. Regions are
+        connected spaces between candidate edges, not verified grains. Export
+        saves the complete binary centerline mask, without annotations, at
+        preview resolution. Dark features may be pits, inclusions, etching,
+        scratches or imaging artifacts. A blank review does not establish
+        absence. Dislocations are not assessed.
+      </details>
+      <footer id="note">
+        Illustrative mockup crop · No specimen measurements. Blue shows computed
+        edges. Motion replays the trace.
+      </footer>
+    </main>
+    <dialog id="keybox" aria-label="Field key">
+      <div class="row">
+        <canvas class="etch" width="164" height="78"></canvas>
+        <h2>Field key</h2>
+        <button onclick="$('keybox').close()">Close ×</button>
+      </div>
+      <input
+        id="query"
+        type="text"
+        autofocus
+        placeholder="Search terms, units or colors"
+        aria-label="Search terms"
+      />
+      <dl>
+        <div>
+          <dt>Diameter percentiles · P10 / P50 / P90</dt>
+          <dd>
+            Sizes below which about 10%, 50% and 90% of included regions fall.
+            Linear interpolation uses rank (count − 1) × fraction.
+          </dd>
+        </div>
+        <div>
+          <dt>Review status</dt>
+          <dd>
+            Flag or dismiss a candidate for later inspection. Review status
+            records your judgment and leaves the raw candidate count unchanged.
+          </dd>
+        </div>
+        <div>
+          <dt>Blue lines and bars</dt>
+          <dd>
+            Blue lines follow detected boundaries. Brighter tips show the
+            advancing trace. Blue histogram bars count included regions by
+            diameter.
+          </dd>
+        </div>
+        <div>
+          <dt>Sage fill and dots</dt>
+          <dd>
+            A sage patch locates a selected region. Each green point plots one
+            region’s area against its axis ratio. Overlapping points can hide
+            one another.
+          </dd>
+        </div>
+        <div>
+          <dt>Red rings</dt>
+          <dd>
+            Dark objects flagged for review. A thicker ring identifies the
+            selected candidate. A ring does not confirm a defect.
+          </dd>
+        </div>
+        <div>
+          <dt>Image scale · µm / px</dt>
+          <dd>
+            Micrometres per original pixel. Divide a known length by its pixel
+            span. A 50 µm bar spanning 100 pixels gives 0.5 µm/px. Without a
+            scale, results stay in pixels.
+          </dd>
+        </div>
+        <div>
+          <dt>Analysis pixels</dt>
+          <dd>
+            The preview uses at most 1,200 pixels on its longest side.
+            Measurements are scaled back to source coordinates. Fine features
+            can disappear during resizing.
+          </dd>
+        </div>
+        <div>
+          <dt>Segmentation · regions</dt>
+          <dd>
+            Segmentation divides the image into connected areas. CRUX counts
+            enclosed interiors of at least 20 analysis pixels. A detected region
+            may represent part of a grain or several merged grains.
+          </dd>
+        </div>
+        <div>
+          <dt>Boundary contrast</dt>
+          <dd>
+            Minimum brightness difference from the local average. A lower value
+            picks up weaker lines and more noise. Choose bright boundaries for
+            light lines on dark grains.
+          </dd>
+        </div>
+        <div>
+          <dt>Filmstrip · original, contrast, edges, regions</dt>
+          <dd>
+            Compare the source, enhanced contrast, thinned boundary mask and
+            shaded interiors. Shades distinguish neighbors and have no phase
+            meaning.
+          </dd>
+        </div>
+        <div>
+          <dt>Playback %</dt>
+          <dd>
+            Progress through the branching trace. This percentage does not
+            measure confidence or area analyzed.
+          </dd>
+        </div>
+        <div>
+          <dt>Area · µm² or px²</dt>
+          <dd>
+            Interior pixel count adjusted for image scale and resizing. Boundary
+            pixels are excluded.
+          </dd>
+        </div>
+        <div>
+          <dt>Equivalent diameter</dt>
+          <dd>
+            Diameter of a circle with the same area A as the region. Calculated
+            as 2√(A/π).
+          </dd>
+        </div>
+        <div>
+          <dt>Mean and median</dt>
+          <dd>
+            Mean is the sum divided by the count. Median is the middle sorted
+            value, or the average of the middle pair.
+          </dd>
+        </div>
+        <div>
+          <dt>Sample SD</dt>
+          <dd>
+            Standard deviation describes the spread around the mean. Uses n − 1
+            in the denominator and requires at least two included regions.
+          </dd>
+        </div>
+        <div>
+          <dt>CV · coefficient of variation</dt>
+          <dd>
+            100 × sample SD divided by the mean diameter. A higher percentage
+            indicates greater relative spread.
+          </dd>
+        </div>
+        <div>
+          <dt>Axis ratio · elongation</dt>
+          <dd>
+            Long axis divided by short axis of a moment-matched ellipse. A value
+            near 1 means similar axial dimensions, but does not prove the region
+            is circular.
+          </dd>
+        </div>
+        <div>
+          <dt>X and Y · centroid</dt>
+          <dd>
+            Region coordinates locate the average interior pixel center.
+            Candidate coordinates locate the bounding box center. X increases
+            rightward and Y downward from the upper left.
+          </dd>
+        </div>
+        <div>
+          <dt>Histogram</dt>
+          <dd>
+            Bar height is the number of included regions in a diameter interval.
+            Hover over a bar for its range and count.
+          </dd>
+        </div>
+        <div>
+          <dt>Dark features · pore-like spots and linear marks</dt>
+          <dd>
+            Shape-based flags. Polishing scratches, etching, debris or
+            inclusions can look similar. Flagged area is not a porosity
+            measurement.
+          </dd>
+        </div>
+        <div>
+          <dt>Dislocations</dt>
+          <dd>
+            Crystal lattice line defects. This preview does not resolve or count
+            them.
+          </dd>
+        </div>
+        <div>
+          <dt>Mask and CSV</dt>
+          <dd>
+            Mask saves a binary image of the traced network. CSV exports
+            comma-separated measurements. The Include column records manual
+            exclusions.
+          </dd>
+        </div>
+        <div>
+          <dt>ID and exclusions</dt>
+          <dd>
+            IDs refer to the current segmentation. Excluded regions stay in the
+            table but leave the summaries and graphs. Changing segmentation
+            resets the IDs and exclusions.
+          </dd>
+        </div>
+      </dl>
+      <p hidden id="empty">No matching terms. Try “area” or “scale”.</p>
+    </dialog>
+    <script src="lab.js"></script>
+  </body>
+</html>

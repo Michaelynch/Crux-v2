@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.env*
+.streamlit/
+*.csv
+*.tif
+*.tiff
+*.png
+*.jpg
+*.jpeg
+*.pdf
+CRUX-*.json
+.DS_Store
