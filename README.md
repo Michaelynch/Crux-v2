@@ -2,6 +2,19 @@
 
 A browser-based workbench for exploring grain-like regions and dark features in micrographs. Research preview 1.0. The bundled ferrite illustration demonstrates the controls. It is not a measured specimen.
 
+## Explore the workbench
+
+![CRUX showing the original ferrite illustration alongside a branching blue grain boundary trace](screenshots/workbench.jpg)
+
+Click a boundary to start the trace there. The filmstrip lets you compare the source, contrast, edges and segmented regions.
+
+| Region measurements | Defect review |
+| --- | --- |
+| [![Diameter histogram, area versus elongation plot and region table](screenshots/measurements.jpg)](screenshots/measurements.jpg) | [![Red rings flag dark features for review alongside the original illustration](screenshots/review.jpg)](screenshots/review.jpg) |
+| Select a point to locate a region. Exclude a region to recalculate the distribution. | Inspect flagged spots against the source before deciding whether to keep them for review. |
+
+The screenshots use the built-in demonstration image. Red rings indicate candidates only. [Read the measurement methods and limitations](METHODS.md).
+
 ## Run locally
 
 On Windows with Python installed, double-click Preview.cmd and keep the terminal open. Open http://127.0.0.1:8511 if the browser does not start. Ctrl+C stops the server. Alternatively run `python -m http.server 8511 --bind 127.0.0.1 --directory docs` from the repository root. Use HTTP for the split files. The separate CRUX-Web.html download works directly from disk.
